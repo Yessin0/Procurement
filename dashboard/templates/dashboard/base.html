@@ -1,0 +1,31 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Procurement Fraud Detection{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'dashboard/style.css' %}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{% url 'home' %}">Procurement Fraud Detection</a>
+  <nav>
+    <a href="{% url 'home' %}" class="{% if page == 'home' %}active{% endif %}">Dashboard</a>
+    {% if can_review %}<a href="{% url 'cases' %}" class="{% if page == 'cases' %}active{% endif %}">Cases</a>{% endif %}
+    <a href="{% url 'model' %}" class="{% if page == 'model' %}active{% endif %}">Model</a>
+    <a href="{% url 'graph' %}" class="{% if page == 'graph' %}active{% endif %}">Network</a>
+  </nav>
+  <div class="user">{{ request.user.get_username }} ({{ role|default:"no role" }})
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="link">Log out</button></form>
+  </div>
+</header>
+<main id="page" {% block main_attrs %}{% endblock %}>
+  <div id="error-banner" class="banner error" hidden></div>
+  {% block content %}{% endblock %}
+</main>
+<script src="{% static 'dashboard/common.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

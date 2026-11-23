@@ -1,0 +1,38 @@
+{% extends "dashboard/base.html" %}
+{% block head_extra %}<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>{% endblock %}
+{% block main_attrs %}data-case-id="{{ case.pk }}"{% endblock %}
+{% block content %}
+<p><a href="{% url 'cases' %}">← All cases</a></p>
+<h1>Case #{{ case.pk }} <span id="status-badge"></span></h1>
+<div class="grid two">
+  <div class="card" id="subject-card">
+    <h2 id="subject-title">Loading…</h2>
+    <table id="facts"></table>
+    <p id="score-line" class="muted"></p>
+    <a id="cluster-link" href="#" hidden>Open the cluster page</a>
+  </div>
+  <div class="card">
+    <h2>Review</h2>
+    <p class="muted" id="review-info">Not reviewed yet.</p>
+    <label>Comment<textarea id="comment" maxlength="2000" placeholder="Why do you confirm or dismiss this case?"></textarea></label>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="btn ok" id="btn-confirm">Confirm</button>
+      <button class="btn danger" id="btn-dismiss">Dismiss</button>
+    </div>
+  </div>
+</div>
+<div class="card" id="shap-card" style="margin-top:16px" hidden>
+  <h2>Why was it flagged? (SHAP)</h2>
+  <p class="muted">Bars to the right push toward "suspicious", bars to the left away from it (log-odds scale). Hover for the feature value.</p>
+  <div class="chart" style="height:340px"><canvas id="chart-shap"></canvas></div>
+</div>
+<div class="card" id="network-card" style="margin-top:16px" hidden>
+  <h2>Supplier network</h2>
+  <p class="muted">Suppliers repeatedly winning from the same buyers. Node size = contracts, line width = shared buyers.</p>
+  <div id="network"></div>
+</div>
+<details class="card" id="screens-card" style="margin-top:16px" hidden>
+  <summary>All risk screens of this contract</summary><table id="screens"></table>
+</details>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/network.js' %}"></script><script src="{% static 'dashboard/case_detail.js' %}"></script>{% endblock %}

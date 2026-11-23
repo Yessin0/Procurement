@@ -1,0 +1,20 @@
+{% extends "dashboard/base.html" %}
+{% block main_attrs %}data-can-review="{{ can_review|yesno:'1,0' }}"{% endblock %}
+{% block content %}
+<h1>Supplier network</h1>
+<p class="muted">Suppliers are linked when they win contracts from the same buyers (the data only records winners). Communities are validated against the real cartels.</p>
+<div id="no-metrics" class="banner" hidden>No graph metrics yet. Run <code>python manage.py compute_graph</code>.</div>
+<div class="grid two">
+  <div class="card"><h2>Do the communities recover the cartels?</h2><div class="chart"><canvas id="chart-graph"></canvas></div><p class="muted" id="graph-note"></p></div>
+  <div class="card"><h2>By time window</h2><table id="windows"></table></div>
+</div>
+{% if can_review %}
+<div class="card" style="margin-top:16px">
+  <div class="toolbar"><h2 style="margin:0 auto 0 0">Clusters</h2>
+    <label>Sort by <select id="cluster-order"><option value="-suspicion_score">Score</option><option value="-size">Size</option><option value="year_from">Window</option></select></label></div>
+  <table><thead><tr><th>#</th><th>Window</th><th>Suppliers</th><th>Density</th><th>Buyers</th><th>Buyer concentration</th><th>Model risk</th><th>Score</th></tr></thead>
+  <tbody id="clusters-body"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/graph.js' %}"></script>{% endblock %}

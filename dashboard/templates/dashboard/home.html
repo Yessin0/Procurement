@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<div id="empty-hint" class="banner" hidden>No flagged cases yet. Run <code>python manage.py score_contracts</code> and <code>compute_graph</code>.</div>
+<div class="grid kpis">
+  <div class="card kpi"><div class="value" id="kpi-total">–</div><div class="label">Flagged cases</div></div>
+  <div class="card kpi"><div class="value" id="kpi-pending">–</div><div class="label">Pending</div></div>
+  <div class="card kpi"><div class="value" id="kpi-confirmed">–</div><div class="label">Confirmed</div></div>
+  <div class="card kpi"><div class="value" id="kpi-dismissed">–</div><div class="label">Dismissed</div></div>
+  <div class="card kpi"><div class="value" id="kpi-rate">–</div><div class="label">Confirmation rate</div></div>
+</div>
+<div class="grid two">
+  <div class="card"><h2>Flagged contracts by country</h2><div class="chart"><canvas id="chart-country"></canvas></div></div>
+  <div class="card"><h2>Flagged contracts by tender year</h2><div class="chart"><canvas id="chart-year"></canvas></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Cases by tender year and review outcome</h2><div class="chart"><canvas id="chart-trend"></canvas></div></div>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/dashboard.js' %}"></script>{% endblock %}

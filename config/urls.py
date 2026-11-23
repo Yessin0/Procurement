@@ -16,4 +16,5 @@ urlpatterns = [
 
     # The API of the platform
     path('api/', include('api.urls')),
-]
+    path('', include('dashboard.urls')),
+]   

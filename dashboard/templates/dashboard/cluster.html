@@ -1,0 +1,12 @@
+{% extends "dashboard/base.html" %}
+{% block head_extra %}<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>{% endblock %}
+{% block main_attrs %}data-cluster-id="{{ cluster.pk }}"{% endblock %}
+{% block content %}
+<p><a href="{% url 'graph' %}">← Network</a></p>
+<h1>Cluster #{{ cluster.pk }}</h1>
+<div class="grid kpis" id="cluster-kpis"></div>
+<div class="card"><h2>Supplier network</h2><div id="network"></div></div>
+<div class="card" style="margin-top:16px"><h2>Suppliers</h2>
+  <table><thead><tr><th>Supplier</th><th>Contracts</th><th>Buyers</th></tr></thead><tbody id="members"></tbody></table></div>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/network.js' %}"></script><script src="{% static 'dashboard/cluster.js' %}"></script>{% endblock %}

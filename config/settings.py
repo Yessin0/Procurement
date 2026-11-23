@@ -29,7 +29,8 @@ INSTALLED_APPS = [
     'cases',
     'ml_pipeline',
     'graph_analysis',
-    'api'
+    'api',
+    'dashboard',
 ]
 
 MIDDLEWARE = [
@@ -112,3 +113,6 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
 }
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/login/'

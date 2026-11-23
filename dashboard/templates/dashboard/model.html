@@ -1,0 +1,12 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h1>Model performance</h1>
+<p class="muted">Validated by cartel case: every cartel is entirely in train or in test. Labels are used for evaluation only.</p>
+<div id="no-metrics" class="banner" hidden>No metrics yet. Run <code>python manage.py train_model</code>.</div>
+<div class="grid kpis" id="model-kpis"></div>
+<div class="grid two">
+  <div class="card"><h2>PR-AUC per fold vs random baseline</h2><div class="chart"><canvas id="chart-folds"></canvas></div></div>
+  <div class="card"><h2>Operating point</h2><p class="muted" id="operating-text"></p><table id="confusion"></table></div>
+</div>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/model.js' %}"></script>{% endblock %}

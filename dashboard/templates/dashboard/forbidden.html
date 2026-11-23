@@ -1,0 +1,8 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Access denied</h1>
+  <p class="muted">{% if role %}Your role ({{ role }}) cannot open this page.{% else %}Your account has no role yet. Ask an administrator to run <code>setup_roles</code> for you.{% endif %}</p>
+  <p><a href="{% url 'home' %}">Back to the dashboard</a></p>
+</div>
+{% endblock %}

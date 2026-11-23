@@ -1,0 +1,19 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in</title>
+  <link rel="stylesheet" href="{% static 'dashboard/style.css' %}">
+</head>
+<body>
+<form method="post" class="card login">
+  {% csrf_token %}
+  <h1>Sign in</h1>
+  {% if form.errors %}<div class="banner error">Wrong username or password.</div>{% endif %}
+  <label>Username <input name="username" autofocus required></label>
+  <label>Password <input name="password" type="password" required></label>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn" type="submit">Sign in</button>
+</form>
+</body>
+</html>
