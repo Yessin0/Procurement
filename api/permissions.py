@@ -25,3 +25,10 @@ class CanViewMetrics(BasePermission):
 
     def has_permission(self, request, view):
         return request.method in SAFE_METHODS and user_role(request.user) in ROLES
+
+
+class IsAdmin(BasePermission):
+    """Data import and pipeline status: administrators only."""
+
+    def has_permission(self, request, view):
+        return user_role(request.user) == "admin"

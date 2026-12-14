@@ -16,6 +16,7 @@
     {% if can_review %}<a href="{% url 'cases' %}" class="{% if page == 'cases' %}active{% endif %}">Cases</a>{% endif %}
     <a href="{% url 'model' %}" class="{% if page == 'model' %}active{% endif %}">Model</a>
     <a href="{% url 'graph' %}" class="{% if page == 'graph' %}active{% endif %}">Network</a>
+    {% if role == 'admin' %}<a href="{% url 'data' %}" class="{% if page == 'data' %}active{% endif %}">Data</a>{% endif %}
   </nav>
   <div class="user">{{ request.user.get_username }} ({{ role|default:"no role" }})
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="link">Log out</button></form>

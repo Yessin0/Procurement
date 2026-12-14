@@ -1,0 +1,25 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h1>Data</h1>
+<p class="muted">Import the labelled dataset here. Training, scoring and the network analysis are heavy computations and run offline: follow the steps on the right.</p>
+<div class="grid kpis" id="status-cards"></div>
+<div class="grid two">
+  <div class="card">
+    <h2>Import the dataset</h2>
+    <form id="upload-form">
+      <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
+      <label class="check" id="replace-row" hidden><span><input type="checkbox" name="replace"> Replace the existing data (deletes contracts, predictions, cases and clusters)</span></label>
+      <label class="check" id="force-row" hidden><span><input type="checkbox" name="force"> I understand that the decisions analysts took on cases will be deleted</span></label>
+      <button class="btn" type="submit" id="upload-btn">Upload and import</button>
+    </form>
+    <p class="muted" id="checksum-line"></p>
+    <div id="import-result"></div>
+  </div>
+  <div class="card">
+    <h2>Pipeline status</h2>
+    <p class="muted" id="model-line">Loading…</p>
+    <ol id="next-steps"></ol>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'dashboard/data.js' %}"></script>{% endblock %}

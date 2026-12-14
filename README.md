@@ -422,6 +422,18 @@ The confusion matrix is pooled out-of-fold. Only `baseline_pr_auc` is based on r
 - `openapi.yaml` is generated with `python manage.py spectacular --file openapi.yaml`; if it disagrees with this section, fix the code or open a merge request to change the contract — never silently drift.
 - Prediction and cluster data is **written by batch commands**, not by the API. The API only reads it (except `PATCH /api/cases/{id}/`).
 
+### 6.6 Implementation notes (additions made while building the API; all backwards compatible)
+
+- **Roles:** `admin` = superuser/staff (or group `admin`); `analyst` and `viewer` are groups of the same name (`python manage.py setup_roles --user NAME --role analyst`). Viewers only reach `/api/metrics/*`.
+- **Errors:** `{ "detail", "code" }`; validation errors (400) use `"code": "invalid_input"` and add an `errors` object per field. Next/previous pagination links are relative.
+- **`model_version` query parameter** on contracts and predictions (default: the latest honest out-of-fold set, `-oof`).
+- **`GET /api/contracts/{id}/`** also returns `screens` (the numeric screens) and `prediction` (same shape as `/api/predictions/{contract_id}/`).
+- **Clusters** also return `buyer_concentration`. Node ids are dataset supplier IDs; edge `weight` = shared buyers.
+- **`GET /api/metrics/model/` and `/graph/`** return the whole metrics file written by `train_model` / `compute_graph`: the fields above plus extras such as `threshold`, `flag_rate`, `lift`, `roc_auc_mean`, per-fold results (`folds`) and the random baselines (`nmi_random`, ...). 404 until the command has run.
+- **`GET /api/metrics/trends/`** accepts `basis=activity` (default: cases by creation date, reviews by review date) or `basis=tender` (contract cases by tender year, the data's own time axis).
+- **`by_country` / `by_year`** in the summary cover contract cases only (clusters have no country).
+- **Admin endpoints (administrators only):** `GET /api/admin/status/` (database counts, model and network state, and the offline commands still to run) and `POST /api/admin/import/` (multipart upload of the dataset CSV with optional `replace` and `force`; 409 with code `contracts_exist` or `reviewed_cases_exist` when refused; 400 `checksum_mismatch` when `DATASET_SHA256` is set and the file differs). Training, scoring and the network analysis stay offline commands.
+
 ---
 
 ## 7. Technical Stack

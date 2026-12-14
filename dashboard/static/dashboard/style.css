@@ -45,3 +45,9 @@ button:disabled { opacity: .45; cursor: default; }
 .login { max-width: 340px; margin: 80px auto; }
 .login label { margin-bottom: 12px; }
 details > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+form label { margin-bottom: 12px; }
+label.check { flex-direction: row; align-items: flex-start; font-size: 14px; color: var(--ink); }
+label.check input { margin-right: 8px; }
+#next-steps li { margin-bottom: 10px; }
+code { background: #eef1f6; padding: 1px 6px; border-radius: 4px; font-size: 13px; }

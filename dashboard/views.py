@@ -64,3 +64,9 @@ def graph_page(request):
 def cluster_detail(request, pk):
     cluster = get_object_or_404(Cluster, pk=pk)
     return render(request, "dashboard/cluster.html", context(request, "graph", cluster=cluster))
+
+
+
+@page("admin")
+def data_page(request):
+    return render(request, "dashboard/data.html", context(request, "data"))

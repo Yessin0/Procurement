@@ -28,10 +28,16 @@ async function request(path, options = {}) {
     headers: { Accept: "application/json", ...(options.headers || {}) },
   });
   if (!response.ok) {
-    let detail = response.statusText;
-    try { detail = (await response.json()).detail || detail; } catch (_) { /* not JSON */ }
+    let detail = response.statusText, code = "";
+    try {
+      const body = await response.json();
+      detail = body.detail || detail;
+      code = body.code || "";
+      if (body.errors) detail += " " + Object.values(body.errors).flat().join(" ");   // field errors (400)
+    } catch (_) { /* not JSON */ }
     const error = new Error(detail);
     error.status = response.status;
+    error.code = code;
     throw error;
   }
   return response.json();
@@ -49,6 +55,10 @@ const api = {
       headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
       body: JSON.stringify(body),
     });
+  },
+    /** upload("/api/admin/import/", formData): the browser sets the multipart Content-Type itself */
+  upload(path, formData) {
+    return request(path, { method: "POST", headers: { "X-CSRFToken": cookie("csrftoken") }, body: formData });
   },
 };
 
