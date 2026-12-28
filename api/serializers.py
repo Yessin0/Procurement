@@ -62,7 +62,13 @@ class ClusterDetailSerializer(ClusterSerializer):
         fields = ClusterSerializer.Meta.fields + ["nodes", "edges"]
 
     def get_nodes(self, obj) -> list:
-        return [{"id": m.supplier.bidder_id, "label": m.supplier.bidder_id,
+        from django.db.models import Avg
+        from .queries import active_model_version
+        risks = dict(Prediction.objects.filter(
+            model_version=active_model_version(), contract__supplier__cluster_memberships__cluster=obj,
+            contract__tender_year__range=(obj.year_from, obj.year_to)
+        ).values_list("contract__supplier_id").annotate(mean=Avg("risk_score")))
+        return [{"profile": m.supplier_id, "risk": risks.get(m.supplier_id), "id": m.supplier.bidder_id, "label": m.supplier.bidder_id,
                  "contract_count": m.contract_count, "n_buyers": m.n_buyers}
                 for m in obj.members.select_related("supplier")]
 
@@ -74,11 +80,12 @@ class ClusterDetailSerializer(ClusterSerializer):
 class CaseSerializer(serializers.ModelSerializer):
     contract_id = serializers.IntegerField(read_only=True, allow_null=True)
     cluster_id = serializers.IntegerField(read_only=True, allow_null=True)
+    assignee = serializers.CharField(source="assignee.username", default=None, read_only=True)
     reviewed_by = serializers.SerializerMethodField()
 
     class Meta:
         model = FlaggedCase
-        fields = ["id", "source", "contract_id", "cluster_id", "score", "status", "comment", "reviewed_by",
+        fields = ["id", "source", "contract_id", "cluster_id", "score", "status", "comment", "assignee", "reviewed_by",
                   "reviewed_at", "created_at"]
 
     def get_reviewed_by(self, obj) -> str | None:

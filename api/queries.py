@@ -1,3 +1,4 @@
+from django.db.models.functions import Cast
 from django.db.models import F, FloatField, OuterRef, Subquery, Value
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
@@ -19,7 +20,7 @@ def annotate_contracts(queryset, version):
     """Adds risk_score (from the chosen predictions) and case_status (of the contract's case, if any)."""
     case = FlaggedCase.objects.filter(contract=OuterRef("pk"), source=FlaggedCase.Source.MODEL)
     if version is None:
-        risk = Value(None, output_field=FloatField())
+        risk = Cast(Value(None), FloatField())
     else:
         risk = Subquery(Prediction.objects.filter(contract=OuterRef("pk"), model_version=version).values("risk_score")[:1])
     return queryset.annotate(risk_score=risk, case_status=Subquery(case.values("status")[:1]))

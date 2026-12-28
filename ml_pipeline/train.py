@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import datetime, timezone
 
 from .features import build_features
 from .model import make_model
 
 
 def new_model_version() -> str:
-    return f"xgb_v1_{date.today().isoformat()}"
+    return f"xgb_v1_{datetime.now(timezone.utc):%Y%m%d_%H%M%S_%f}"
 
 
 def fit_final(frame):

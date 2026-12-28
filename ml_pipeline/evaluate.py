@@ -30,6 +30,8 @@ def cross_validate(frame: pd.DataFrame, n_splits: int = N_FOLDS) -> CVResult:
     oof = np.full(len(y), np.nan)
     rows, models = [], []
     for i, (train, test) in enumerate(GroupKFold(n_splits=n_splits).split(X, y, groups), start=1):
+        if set(groups[train]) & set(groups[test]) or np.isfinite(oof[test]).any():
+            raise ValueError("Cartel overlap or repeated test rows detected.")
         model = make_model().fit(X.iloc[train], y[train])
         proba = model.predict_proba(X.iloc[test])[:, 1]
         oof[test] = proba
@@ -40,6 +42,8 @@ def cross_validate(frame: pd.DataFrame, n_splits: int = N_FOLDS) -> CVResult:
             "roc_auc": float(roc_auc_score(y[test], proba)) if len(np.unique(y[test])) == 2 else np.nan,
         })
         models.append((model, test))
+    if not np.isfinite(oof).all():
+        raise ValueError("Incomplete out-of-fold coverage.")
     return CVResult(folds=pd.DataFrame(rows), oof_proba=oof, fold_models=models)
 
 
@@ -83,6 +87,18 @@ def summarize(frame: pd.DataFrame, cv: CVResult, threshold: float, model_version
     folds = cv.folds
     return {
         "model_version": model_version,
+        "group_count": int(frame.cartel_id.nunique()),
+        "group_overlap": 0,
+        "curve": operating_points(y, cv.oof_proba),
+        "countries": [
+            {"country": str(country), "rows": len(idx), "baseline": float(y[idx].mean()),
+             "pr_auc": float(average_precision_score(y[idx], cv.oof_proba[idx])) if len(np.unique(y[idx])) == 2 else None}
+            for country, idx in frame.groupby("country").indices.items()
+        ] if "country" in frame else [],
+        "cartel_scores": sorted(
+            [{"rows": len(idx), "baseline": float(y[idx].mean()),
+              "pr_auc": float(average_precision_score(y[idx], cv.oof_proba[idx])) if len(np.unique(y[idx])) == 2 else None}
+             for idx in frame.groupby("cartel_id").indices.values()], key=lambda r: -r["rows"]),
         "evaluated_on": "group_kfold_by_cartel_id",
         "n_folds": int(len(folds)),
         "n_rows": int(len(y)),
@@ -108,3 +124,10 @@ def summarize(frame: pd.DataFrame, cv: CVResult, threshold: float, model_version
         "features": FEATURE_COLUMNS,
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
+
+
+def operating_points(y, scores):
+    return [{"threshold": i / 100, "count": int((scores >= i / 100).sum()),
+             "precision": float(precision_score(y, scores >= i / 100, zero_division=0)),
+             "recall": float(recall_score(y, scores >= i / 100, zero_division=0))}
+            for i in range(101)]

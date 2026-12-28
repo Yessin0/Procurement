@@ -1,12 +1,22 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
 <h1>Model performance</h1>
-<p class="muted">Validated by cartel case: every cartel is entirely in train or in test. Labels are used for evaluation only.</p>
+<p class="intro">Each cartel stays in one test fold. These scores describe contracts of known cartel firms. They cannot estimate market-wide prevalence.</p>
 <div id="no-metrics" class="banner" hidden>No metrics yet. Run <code>python manage.py train_model</code>.</div>
 <div class="grid kpis" id="model-kpis"></div>
 <div class="grid two">
   <div class="card"><h2>PR-AUC per fold vs random baseline</h2><div class="chart"><canvas id="chart-folds"></canvas></div></div>
   <div class="card"><h2>Operating point</h2><p class="muted" id="operating-text"></p><table id="confusion"></table></div>
 </div>
+{% if importance %}<section class="card impact"><h2>Feature influence on flagged contracts</h2>
+<p class="muted">Mean absolute SHAP contribution across {{ explained }} flagged contracts. Only the stored top contributions count. Missing contributions are treated as zero.</p>
+{% for feature,value in importance %}<div class="rank"><span class="mono">{{ feature }}</span><progress value="{{ value }}" max="{{ importance.0.1 }}"></progress><strong>{{ value|floatformat:3 }}</strong></div>{% endfor %}
+</section>{% endif %}
+<section id="monitor" hidden>
+<div class="grid two"><div class="card"><h2>Precision and recall</h2><div class="chart"><canvas id="curve"></canvas></div></div>
+<div class="card"><h2>Simulate a score cutoff</h2><p id="audit"></p><label>Threshold<input id="cut" type="range" min="0" max="100"></label><div id="scenario" aria-live="polite"></div><p class="muted">Exploratory results on pooled out-of-fold predictions. Moving this slider leaves stored cases unchanged.</p></div></div>
+<div class="grid two"><div class="card"><h2>Performance by country</h2><table id="countries"></table></div>
+<div class="card"><h2>Model history</h2><table id="versions"></table></div></div>
+<details class="card"><summary>Cartel group performance · anonymous, largest first</summary><p>Single-class groups have no comparison score.</p><table id="groups"></table></details></section>
 {% endblock %}
 {% block scripts %}{% load static %}<script src="{% static 'dashboard/model.js' %}"></script>{% endblock %}

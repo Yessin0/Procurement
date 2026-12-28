@@ -177,7 +177,7 @@ stateDiagram-v2
   - the dataset's pre-computed screens and their lagged versions (single-bidding rates, `relative_value` averages, `lot_bidscount` averages, consortium/subcontracting indicators, supplier/buyer yearly averages, Benford and MAD screens, `contract_count_bidder_yearly`) — first study how each relates to the label;
   - your own features that work with winners-only data, e.g. share of a buyer's yearly contracts won by the supplier, number of distinct buyers per supplier per year, buyer concentration (HHI of winners per buyer-year).
   - Never use label-derived or identifier columns (see Section 2). Watch for features that let the model memorize firms.
-- **Model:** XGBoost or Random Forest; start with a simple baseline (logistic regression) to show what the complex model adds.
+- **Model:** XGBoost in the application, with Random Forest explored in the notebook; start with a simple baseline (logistic regression) to show what the complex model adds.
 - **Class balance:** ~42% positives, so no SMOTE. `class_weight` / `scale_pos_weight` are optional. The decision threshold is an operating point: the score above which a fixed share of contracts (default 10%, `train_model --flag-rate`) is flagged. Maximising F1 degenerates here into "flag everything" (see `docs/eda_findings.md`).
 - **Metrics:** PR-AUC (compare against the ≈0.42 baseline), precision, recall, F1 — never accuracy alone.
 - **Validation (critical):** contracts of the same cartel are strongly correlated, so a random split leaks information. Use **`GroupKFold` with `cartel_id` as the group**. Because case sizes are very uneven, report the **mean and spread across folds** and consider a "leave the largest case out" experiment. Document everything.
@@ -208,7 +208,7 @@ stateDiagram-v2
 - **Analyst actions:** confirm/dismiss buttons calling the API.
 - **Model page:** PR-AUC with the 0.42 baseline line, per-fold results, confusion matrix.
 - **Graph page:** community-vs-cartel validation metrics.
-- **Working before the backend is ready:** build against the JSON files in `docs/api_examples/` (Section 6), then switch to real endpoints.
+- **API examples** are included in Section 6.
 
 ---
 
@@ -432,7 +432,7 @@ The confusion matrix is pooled out-of-fold. Only `baseline_pr_auc` is based on r
 - **`GET /api/metrics/model/` and `/graph/`** return the whole metrics file written by `train_model` / `compute_graph`: the fields above plus extras such as `threshold`, `flag_rate`, `lift`, `roc_auc_mean`, per-fold results (`folds`) and the random baselines (`nmi_random`, ...). 404 until the command has run.
 - **`GET /api/metrics/trends/`** accepts `basis=activity` (default: cases by creation date, reviews by review date) or `basis=tender` (contract cases by tender year, the data's own time axis).
 - **`by_country` / `by_year`** in the summary cover contract cases only (clusters have no country).
-- **Admin endpoints (administrators only):** `GET /api/admin/status/` (database counts, model and network state, and the offline commands still to run) and `POST /api/admin/import/` (multipart upload of the dataset CSV with optional `replace` and `force`; 409 with code `contracts_exist` or `reviewed_cases_exist` when refused; 400 `checksum_mismatch` when `DATASET_SHA256` is set and the file differs). Training, scoring and the network analysis stay offline commands.
+- **Admin endpoints (administrators only)** include `POST /api/admin/process/` for background analysis, `preview=true` on the upload endpoint for validation without writes, `GET /api/admin/status/` (database counts, model and network state, and the offline commands still to run) and `POST /api/admin/import/` (multipart upload of the dataset CSV with optional `replace` and `force`; 409 with code `contracts_exist` or `reviewed_cases_exist` when refused; 400 `checksum_mismatch` when `DATASET_SHA256` is set and the file differs). Training, scoring and network analysis run as offline commands, optionally launched via the admin processing endpoint.
 
 ---
 
@@ -443,22 +443,49 @@ The confusion matrix is pooled out-of-fold. Only `baseline_pr_auc` is based on r
 | Backend / API | Django, Django REST Framework, SimpleJWT, drf-spectacular (OpenAPI) |
 | Database | PostgreSQL |
 | Machine Learning | scikit-learn, XGBoost, SHAP, Pandas |
-| Network analysis | NetworkX, python-louvain |
-| Frontend | Django Templates + HTMX/Alpine.js *(or a separate framework if the team prefers)*, Chart.js, vis.js/D3.js for the graph |
+| Network analysis | NetworkX Louvain |
+| Frontend | Django templates, vanilla JavaScript, Chart.js, vis-network |
 | Version control | Git / GitHub |
 
 ---
 
 ## 8. Prerequisites
 
-- [Python 3.11+](https://www.python.org/)
+- [Python 3.12+](https://www.python.org/)
 - [PostgreSQL 15+](https://www.postgresql.org/)
-- [Node.js 18+](https://nodejs.org/) *(only if a separate frontend is used)*
+- The dashboard uses locally bundled Chart.js and vis-network.
 - Git
 
 ---
 
 ## 9. Installation & Getting Started
+
+### Configured Windows workspace
+
+Run `.\Start-Procurement.ps1` in PowerShell from the checkout to start the local database and Django after a restart. The isolated PostgreSQL 17 instance listens on 127.0.0.1 port 55432. The ignored `.local/settings.env` takes precedence over `.env`, while explicit process environment variables take priority over both. Keep the entire `.local` folder private. Stop Django with Ctrl+C and stop the local database with `& "C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe" -D .local/pg stop`.
+
+### Workspace navigation
+
+Overview filters use country and tender year. Network cases appear only in unfiltered totals. Analysts can click a risk band to inspect its contracts. Low starts at 0, Medium at 0.50, High at 0.75 and Critical at 0.90. These display bands do not change predictions or open cases. Model performance summarizes stored SHAP contributions across flagged contracts.
+
+Use the supplier and buyer directories to search by identifier, compare counterparties and inspect award histories. In Knowledge graph, select a node, isolate connections and expand the graph to restore visible neighbors. Escape exits full screen. IBM Plex fonts and licenses are stored under `dashboard/static/dashboard/fonts/`.
+
+### Investigating an award
+
+Open **Alerts & watchlist** to filter awards by country, sector, year or indicator. The watchlist is personal and follows external identifiers across imports. Check identifier continuity before using a different dataset. Alerts refresh on page load. They do not send external notifications.
+
+Select a tender to see its knowledge graph. This view uses the existing vis-network library and PostgreSQL records. The default neighborhood is bounded to four other supplier awards and four other winners' awards from the same buyer. To trace a path enter another supplier's exact identifier. Breadth-first search uses only observed supplier–buyer awards, optionally restricted to the focal year. The highlighted contract remains in view even if the path uses other awards.
+
+One bid, at least three repeated awards, buyer concentration (at least five shared contracts and 50% of recorded buyer awards), supplier dependence (at least five and 80% of supplier awards), and the model cutoff are distinct screens. These descriptive thresholds are unvalidated and use full-sample counts, including years beyond the selected year. They do not affect training. The assistant displays evidence and suggested checks from rules and existing SHAP values locally. No external AI service is called. A scored award can be opened for review and the case history exported as a PDF.
+
+### Workflow
+
+- Admins can preview a CSV via Data center, confirm the import and select **Run full analysis**. The POST endpoint `/api/admin/process/` launches a separate management command. Stage progress, import versions and skipped rows are shown at `/data/`. The local worker requires the Django host to stay available. Avoid running the CLI jobs concurrently. After an abrupt shutdown, verify no worker is active before marking an interrupted Pipeline inactive in the Django shell.
+- Dataset replacement deletes prior records. Back up the database and model artifacts first. Reviewed, assigned and annotated cases require an extra confirmation. Imports with zero usable rows are rejected. The optional SHA-256 restriction applies to web uploads. Verify CLI inputs separately.
+- Analysts and admins can search `/contracts/`, filter by sector, year, country and risk, export Excel or PDF, inspect suppliers, assign cases and record notes. Network search works inside a community. Viewers see aggregate metrics.
+- Model performance shows grouped validation, anonymized group results, country metrics, version comparisons and an exploratory threshold slider. All scores are for a selected sample of known cartel firms. Precomputed supplier and annual indicators may reflect information unavailable at award time.
+- Fresh installations should follow the instructions below. Django test users need permission to create a separate test database.
+
 
 ### 9.1 Clone the project
 
@@ -501,17 +528,15 @@ MODEL_PATH=ml_pipeline/artifacts/classifier.pkl
 Each teammate runs their own local database. As the `postgres` superuser:
 
 ```sql
-CREATE DATABASE fraud_detection;
 CREATE USER app WITH PASSWORD 'your_password';
-GRANT ALL PRIVILEGES ON DATABASE fraud_detection TO app;
-GRANT ALL ON SCHEMA public TO app;
-ALTER SCHEMA public OWNER TO app;
+CREATE DATABASE fraud_detection OWNER app;
 ```
 
-(On PostgreSQL 15+ the last two lines avoid `permission denied for schema public` during `migrate`.)
+The application role owns the new database.
 
 ```bash
 python manage.py migrate
+python manage.py setup_roles
 python manage.py createsuperuser
 ```
 
@@ -573,7 +598,7 @@ python manage.py runserver
 | 3 | Real class ratio? | 41.9% positive (curated sample) |
 | 4 | Cartel case identifier for a group split? | **Yes** — `cartel_id`, 73 cases |
 | 5 | Missing data, and does it differ by country? | `lot_id` 94%, `persistent_id` 77%, `buyer_id` 19%. **Still to check:** breakdown by country and by case |
-| 6 | How do the pre-computed screens relate to the label? | **Still to do** — first task for the ML module |
+| 6 | How do the pre-computed screens relate to the label? | See `docs/eda_findings.md` and `notebooks/ml_baseline.ipynb` |
 
 Open checks: how to treat the dominant supplier; whether missing `buyer_id` is concentrated in specific cases. Copy the detailed outputs into `docs/eda_findings.md`.
 
@@ -640,7 +665,7 @@ python manage.py test ml_pipeline
 | `DB_PASSWORD` | PostgreSQL password | ✅ |
 | `DB_HOST` | PostgreSQL host | ✅ |
 | `DB_PORT` | PostgreSQL port | ✅ |
-| `MODEL_PATH` | Path to the serialized ML model | ✅ |
+| `MODEL_PATH` | Path to the serialized ML model | Optional |
 
 ---
 

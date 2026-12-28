@@ -5,6 +5,7 @@ Usage:
     python manage.py import_data --source data/raw/<file>.csv --limit 200      # random sample
     python manage.py import_data --source data/raw/<file>.csv --clear          # wipe and re-import
 """
+import hashlib
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -31,7 +32,7 @@ class Command(BaseCommand):
             df = read_dataset(path)
             if options["limit"]:
                 df = df.sample(n=min(options["limit"], len(df)), random_state=42)
-            result = import_dataframe(df, clear=options["clear"], force=options["force"], batch_size=options["batch_size"])
+            result = import_dataframe(df, digest=hashlib.sha256(path.read_bytes()).hexdigest(), clear=options["clear"], force=options["force"], batch_size=options["batch_size"])
         except DatasetError as exc:
             hint = " Use --clear (and --force) to replace it." if exc.code in ("contracts_exist", "reviewed_cases_exist") else ""
             raise CommandError(f"{exc}{hint}")

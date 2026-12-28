@@ -125,3 +125,43 @@ class AdminApiTests(TestCase):
         with mock.patch.object(admin_views, "MAX_UPLOAD_BYTES", 10):
             self.assertEqual(self.post().status_code, 400)
         self.assertEqual(Contract.objects.count(), 0)
+    def test_empty_replacement_preserves_data(self):
+        self.post()
+        self.assertEqual(self.post(csv_file([row(bidder_id=None)]), replace=True).status_code, 400)
+        self.assertEqual(Contract.objects.count(), 2)
+
+    def test_invalid_label_rejected(self):
+        for v in (-1, 2, 0.5):
+            self.assertEqual(self.post(csv_file([row(is_cartel=v)])).status_code, 400)
+
+    def test_preview_does_not_write(self):
+        preview = self.post(preview=True)
+        self.assertEqual(preview.data["valid"], 2)
+        self.assertFalse(Contract.objects.exists())
+
+    def test_new_dataset_invalidates_same_size_metrics(self):
+        import json
+        from ml_pipeline import model_store
+        from ingestion.models import ImportRun
+        self.post()
+        model_store.metrics_path().write_text(json.dumps({"dataset_id": ImportRun.objects.last().pk, "n_rows": 2}))
+        self.assertEqual(model_store.load_metrics()["n_rows"], 2)
+        self.post(replace=True)
+        with self.assertRaises(FileNotFoundError):
+            model_store.load_metrics()
+
+    def test_only_one_pipeline_and_no_replacement_while_active(self):
+        from ingestion.models import Pipeline
+        self.post(csv_file([row(cartel_id=str(i)) for i in range(5)]))
+        with mock.patch("api.admin_views.subprocess.Popen") as launch:
+            self.assertEqual(self.client.post("/api/admin/process/").status_code, 202)
+            self.assertEqual(self.client.post("/api/admin/process/").status_code, 409)
+            self.assertEqual(self.post(replace=True).status_code, 400)
+            launch.assert_called_once()
+        self.assertEqual(Pipeline.objects.count(), 1)
+
+    def test_assigned_pending_case_protected(self):
+        self.post()
+        FlaggedCase.objects.create(source="model", contract=Contract.objects.first(), score=.8, assignee=self.analyst)
+        self.assertEqual(self.post(replace=True).status_code, 409)
+        self.assertEqual(FlaggedCase.objects.count(), 1)

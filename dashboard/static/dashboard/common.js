@@ -9,7 +9,7 @@ function esc(value) {
 const fmt = (n, digits = 2) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "–" : Number(n).toFixed(digits);
 const pct = (n, digits = 0) => (n === null || n === undefined) ? "–" : (Number(n) * 100).toFixed(digits) + "%";
 const badge = status => `<span class="badge ${esc(status)}">${esc(status)}</span>`;
-const kpi = (label, value) => `<div class="card kpi"><div class="value">${esc(value)}</div><div class="label">${esc(label)}</div></div>`;
+const kpi = (label, value) => `<div class="card kpi"><div class="value">${esc(typeof value==="number" ? value.toLocaleString("en") : value)}</div><div class="label">${esc(label)}</div></div>`;
 
 function cookie(name) {
   const part = document.cookie.split("; ").find(row => row.startsWith(name + "="));
@@ -69,3 +69,30 @@ function drawChart(canvasId, config) {
   if (charts[canvasId]) charts[canvasId].destroy();
   charts[canvasId] = new Chart(canvas, config);
 }
+document.querySelectorAll("[data-quantity]").forEach(el=>el.textContent=Number(el.textContent).toLocaleString("en"));
+Chart.defaults.locale="en";
+Chart.defaults.font.family = '"IBM Plex Sans", sans-serif';
+Chart.defaults.color = "#52657A";
+Chart.defaults.borderColor = "#e2e8f0";
+Chart.defaults.animation.duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+
+const narrow = matchMedia("(max-width: 900px)");
+const menu = $("#toggle");
+function displayMenu(open) {
+  $("#rail").hidden = !open;
+  menu.setAttribute("aria-expanded", String(open));
+  menu.textContent = open && narrow.matches ? "Close menu" : "Menu";
+}
+function restoreMenu(){displayMenu(!narrow.matches && localStorage.getItem("rail") !== "closed");}
+restoreMenu();
+narrow.addEventListener("change", restoreMenu);
+menu.onclick = () => {
+  displayMenu($("#rail").hidden);
+  if(!narrow.matches) localStorage.setItem("rail",$("#rail").hidden ? "closed" : "open");
+};
+document.addEventListener("keydown",e=>{if(e.key==="Escape" && narrow.matches) displayMenu(false);});
+const current = location.pathname === "/alerts/" && new URLSearchParams(location.search).get("watched")
+  ? "watchlist" : document.body.className.slice(5);
+document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.page===current) a.setAttribute("aria-current","page");});
+document.fonts.ready.then(()=>Object.values(charts).forEach(c=>c.update("none")));

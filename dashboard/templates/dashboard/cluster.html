@@ -1,11 +1,14 @@
 {% extends "dashboard/base.html" %}
-{% block head_extra %}<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>{% endblock %}
+{% block head_extra %}<script src="/static/dashboard/vendor/vis.js"></script>{% endblock %}
 {% block main_attrs %}data-cluster-id="{{ cluster.pk }}"{% endblock %}
 {% block content %}
 <p><a href="{% url 'graph' %}">← Network</a></p>
 <h1>Cluster #{{ cluster.pk }}</h1>
 <div class="grid kpis" id="cluster-kpis"></div>
-<div class="card"><h2>Supplier network</h2><div id="network"></div></div>
+<div class="card"><h2>Supplier network</h2><div class="toolbar"><label>Find a supplier<input id="find-node" list="suppliers"><datalist id="suppliers"></datalist></label>
+<button class="btn" id="focus">Locate</button><button class="btn secondary" id="reset">Fit network</button></div>
+<p class="muted">Select a supplier or link for details. Mean risk · teal below 0.5, amber 0.5–0.79, red 0.8 and above, grey unavailable.</p>
+<p id="selection" role="status"></p><div id="network"></div></div>
 <div class="card" style="margin-top:16px"><h2>Suppliers</h2>
   <table><thead><tr><th>Supplier</th><th>Contracts</th><th>Buyers</th></tr></thead><tbody id="members"></tbody></table></div>
 {% endblock %}

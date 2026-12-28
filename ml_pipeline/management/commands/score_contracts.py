@@ -34,6 +34,9 @@ class Command(BaseCommand):
             art = model_store.load()
         except FileNotFoundError as exc:
             raise CommandError(str(exc))
+        from ingestion.models import ImportRun
+        if art.get("dataset_id") != ImportRun.objects.values_list("pk", flat=True).last():
+            raise CommandError("Dataset changed. Train the model again.")
         frame = load_frame()
         if frame.empty:
             raise CommandError("No contracts in the database. Run import_data first.")
@@ -42,7 +45,7 @@ class Command(BaseCommand):
         if options["mode"] == "oof":
             version = f"{art['model_version']}-oof"
             self.stdout.write("Re-running the group split to score each contract out-of-fold...")
-            scored = score_out_of_fold(frame, cross_validate(frame), threshold, version)
+            scored = score_out_of_fold(frame, cross_validate(frame, n_splits=art.get("folds", 5)), threshold, version)
         else:
             version = art["model_version"]
             scored = score_final(frame, art["model"], threshold, version)
@@ -89,7 +92,7 @@ class Command(BaseCommand):
 
         # Unreviewed cases that dropped out of the list are removed; analyst decisions are never touched
         stale = FlaggedCase.objects.filter(source=FlaggedCase.Source.MODEL, status=FlaggedCase.Status.PENDING) \
-                                   .exclude(contract_id__in=score_by_contract)
+                                   .exclude(contract_id__in=score_by_contract).exclude(pk__in=FlaggedCase.protected_cases())
         n_removed = stale.count()
         stale.delete()
         return len(new_cases), len(pending), n_removed

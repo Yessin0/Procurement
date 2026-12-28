@@ -1,5 +1,6 @@
 from collections import defaultdict
 
+from django.db import transaction
 from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth, TruncYear
 from django.utils import timezone
@@ -111,6 +112,8 @@ class ClusterList(ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return Cluster.objects.none()
         qs = Cluster.objects.all()
+        if (year := int_param(self.request, "year")) is not None:
+            qs = qs.filter(year_from__lte=year, year_to__gte=year)
         if (minimum := float_param(self.request, "min_score")) is not None:
             qs = qs.filter(suspicion_score__gte=minimum)
         return apply_ordering(self.request, qs, {"suspicion_score", "size", "year_from", "id"}, "-suspicion_score")
@@ -139,7 +142,7 @@ class CaseList(ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return FlaggedCase.objects.none()
         r = self.request
-        qs = FlaggedCase.objects.select_related("reviewed_by")
+        qs = FlaggedCase.objects.select_related("reviewed_by", "assignee")
         if (status := choice_param(r, "status", STATUSES)):
             qs = qs.filter(status=status)
         if (source := choice_param(r, "source", SOURCES)):
@@ -160,6 +163,7 @@ class CaseDetail(RetrieveAPIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     @extend_schema(request=CaseReviewSerializer, responses=CaseSerializer)
+    @transaction.atomic
     def patch(self, request, *args, **kwargs):
         case = self.get_object()
         review = CaseReviewSerializer(data=request.data)
@@ -170,6 +174,7 @@ class CaseDetail(RetrieveAPIView):
         case.reviewed_by = request.user
         case.reviewed_at = timezone.now()
         case.save(update_fields=["status", "comment", "reviewed_by", "reviewed_at"])
+        case.events.create(author=request.user.get_username(), message=f"{case.status} · {case.comment}")
         return Response(CaseSerializer(case).data)
 
 
@@ -247,7 +252,11 @@ class ModelMetrics(APIView):
     @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         try:
-            return Response(model_store.load_metrics())
+            from ingestion.models import Evaluation
+            data = model_store.load_metrics()
+            data["history"] = [{"version": r.version, "dataset": r.dataset_id, "auc": r.metrics["pr_auc_mean"],
+                                "lift": r.metrics["lift"]} for r in Evaluation.objects.order_by("-id")[:20]]
+            return Response(data)
         except FileNotFoundError as exc:
             raise NotFound(str(exc))
 

@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block content %}
+<h1>{% if supplier %}Supplier {{ supplier.bidder_id }}{% elif buyer %}Buyer {{ buyer.buyer_id }}{% else %}Contract explorer{% endif %}</h1>
+{% if entity %}
+<form method="post" action="/watch/{{ kind }}/{{ entity.pk }}/" class="toolbar">{% csrf_token %}
+<button class="btn secondary" name="action" value="{% if watched %}remove{% else %}add{% endif %}">{% if watched %}Remove from watchlist{% else %}Watch this {{ kind }}{% endif %}</button>
+<a href="/alerts/?{{ kind }}={{ entity.pk }}">Review alerts</a><a href="/knowledge/?{{ kind }}={{ entity.pk }}">Explore relationships</a></form>
+<div class="tabs"><button data-tab="all" aria-pressed="true">Overview</button><button data-tab="contracts">Contracts</button><button data-tab="history">Risk history</button><button data-tab="relationships">Relationships</button><button data-tab="cases">Cases</button></div>
+<div class="grid two">
+<section class="card" data-panel="history"><h2>{{ kind|title }} history · mean risk by tender year</h2>
+{{ timeline|json_script:"timeline" }}<div class="chart"><canvas id="yearly"></canvas></div><details><summary>Yearly figures</summary><div class="bars">{% for point in timeline %}<span>{{ point.tender_year }} <meter min="0" max="1" value="{{ point.mean|default_if_none:0 }}"></meter> {{ point.mean|floatformat:2 }} · {{ point.total }} contracts</span>{% endfor %}</div>
+</details></section>
+<section class="card" data-panel="relationships"><h2>Leading {% if supplier %}buyers{% else %}suppliers{% endif %}</h2>
+<table><tr><th>Counterparty</th><th>Awards</th></tr>{% for e in partners %}<tr><td><a href="/{% if supplier %}buyers{% else %}suppliers{% endif %}/{{ e.pk }}/">{{ e }}</a></td><td>{{ e.n }}</td></tr>{% empty %}<tr><td>No recorded counterparties</td></tr>{% endfor %}</table>
+{% if supplier %}<p>Related networks {% for m in supplier.cluster_memberships.all %}<a class="badge" href="/clusters/{{ m.cluster_id }}/">#{{ m.cluster_id }}</a> {% empty %}None detected{% endfor %}</p>{% endif %}</section></div>
+<section class="card" data-panel="cases"><details><summary>Linked investigations ({{ linked|length }})</summary>
+{% for c in linked %}<p><a href="/cases/{{ c.pk }}/">Case #{{ c.pk }}</a> · {{ c.status }} · {{ c.score|floatformat:3 }}</p>{% empty %}No flagged contracts{% endfor %}</details></section>
+{% endif %}
+<form class="toolbar card" data-panel="contracts">
+<label>Search<input name="q" placeholder="Tender, supplier or buyer" value="{{ request.GET.q }}"></label>
+{% for name,options in filters %}<label>{{ name|title }}<select name="{{ name }}"><option value="">All</option>
+{% for v in options %}<option {% if v.selected %}selected{% endif %}>{{ v.label }}</option>{% endfor %}</select></label>{% endfor %}
+<label>Minimum risk<input name="risk" type="number" min="0" max="1" step=".01" value="{{ request.GET.risk }}"></label>
+<label>Risk band<select name="band"><option value="">All scores</option>{% for b,n in bands %}<option {% if request.GET.band == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+<label>Sort by<select name="sort"><option value="risk">Highest score</option><option value="year" {% if request.GET.sort == 'year' %}selected{% endif %}>Newest year</option><option value="supplier" {% if request.GET.sort == 'supplier' %}selected{% endif %}>Supplier</option><option value="tender" {% if request.GET.sort == 'tender' %}selected{% endif %}>Tender</option></select></label>
+<label class="check"><input type="checkbox" name="flagged" value="1" {% if request.GET.flagged %}checked{% endif %}>Flagged only</label>
+<button class="btn">Filter</button><a href="{{ request.path }}">Clear</a></form>
+<section class="card" data-panel="contracts"><div class="toolbar"><h2><span data-quantity>{{ results.paginator.count }}</span> contracts</h2>
+<a href="?{{ query }}&export=xlsx">Download Excel</a><a href="?{{ query }}&export=pdf">Download PDF</a></div>
+<details class="columns"><summary>Choose columns</summary><div id="column-list" class="toolbar"></div></details><div class="scroll"><table id="records"><thead><tr><th>Tender</th><th>Supplier</th><th>Buyer</th><th>Country</th><th>Year</th><th>Sector</th><th>Risk</th><th>Review</th></tr></thead>
+{% for r in results %}<tr><td><a href="/knowledge/{{ r.id }}/" class="tender-id" title="{{ r.tender_id }}">#{{ r.id }} · {{ r.tender_id }}</a><details><summary>Details</summary><span class="mono">{{ r.tender_id }}</span>{{ r.lot_bids_count|default_if_none:"Unknown" }} bids · relative value {{ r.relative_value|floatformat:3|default:"unknown" }}</details></td>
+<td><a href="/suppliers/{{ r.supplier_id }}/">{{ r.supplier.bidder_id }}</a></td><td>{% if r.buyer_id %}<a href="/buyers/{{ r.buyer_id }}/">{{ r.buyer.buyer_id }}</a>{% else %}—{% endif %}</td><td>{{ r.country }}</td><td>{{ r.tender_year }}</td><td>{{ r.cpv2 }}</td>
+<td>{% if r.risk_score != None %}<span class="badge {% if r.risk_score >= 0.9 %}critical">Critical{% elif r.risk_score >= 0.75 %}high">High{% elif r.risk_score >= 0.5 %}medium">Medium{% else %}low">Low{% endif %} {{ r.risk_score|floatformat:3 }}</span>{% else %}Unavailable{% endif %}</td>
+<td>{% for case in r.cases.all %}<a href="/cases/{{ case.id }}/">{{ case.status }}</a>{% empty %}—{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="8">No matching contracts.</td></tr>{% endfor %}</table></div>
+<p>{% if results.has_previous %}<a href="?{{ query }}&page={{ results.previous_page_number }}">Previous</a>{% endif %}
+ · {{ results.number }} / {{ results.paginator.num_pages }} ·
+{% if results.has_next %}<a href="?{{ query }}&page={{ results.next_page_number }}">Next</a>{% endif %}</p></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'dashboard/contracts-ui.js' %}"></script>{% endblock %}

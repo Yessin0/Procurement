@@ -15,6 +15,7 @@ urlpatterns = [
     path("metrics/trends/", views.MetricsTrends.as_view(), name="metrics-trends"),
     path("metrics/model/", views.ModelMetrics.as_view(), name="metrics-model"),
     path("metrics/graph/", views.GraphMetrics.as_view(), name="metrics-graph"),
+    path("admin/process/", admin_views.RunPipeline.as_view(), name="admin-process"),
     path("admin/status/", admin_views.AdminStatus.as_view(), name="admin-status"),
     path("admin/import/", admin_views.AdminImport.as_view(), name="admin-import"),
 ]

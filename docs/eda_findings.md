@@ -81,3 +81,10 @@ Working notes for the report. Source: `GTI_labelled_cartel_data_NOV2023.csv` (Me
 - Cluster score = mean of density, buyer concentration and mean model risk (66 clusters). Spearman with the share of cartel-labelled contracts: overall score +0.26, model risk +0.37, buyer concentration +0.21, density +0.10, size 0.00; within windows (window mean removed): score +0.08, model risk +0.21, buyer concentration +0.09, density 0.00, size -0.10. The overall figure mostly reflects time (labelled share per window: 0.91 in 2004, 0.67 in 2014, 0.11 in 2016, 0.00 from 2018). The network is validated on membership recovery (NMI/ARI), not on collusion timing; the score is a relative ranking with visible components.
 - Flagged contracts: capping at 3 per supplier raised precision at the top 300 from 0.46 (17 suppliers) to 0.66 (165 suppliers).
 - Limits: only cartel firms in the file; 40% of suppliers invisible to the network; the score is a relative ranking, not a probability.
+## Local validation on the pinned Mendeley v2 CSV
+
+Five-fold GroupKFold evaluated 15,616 rows across 73 cartel cases. Held-out group counts were 11, 15, 14, 16 and 17. Within each fold, zero cartel IDs appeared in both training and testing. The application checks this at runtime and checks out-of-fold coverage before publishing results.
+
+Mean average precision was 0.603 with a sample standard deviation of 0.143 across folds. The pooled positive fraction was 0.419. At the pooled top-decile cutoff, precision was 0.649 and recall 0.155. Fold 3 underperformed its own baseline. Capacity-based cutoffs and best-F1 results are descriptive of this sample.
+
+In a separate check, 5 distinct bidder IDs, 404 buyer IDs and 102 tender IDs occurred in multiple held-out folds. The classifier excludes these raw identifiers. Shared entities, correlated records and precomputed yearly summaries can still introduce dependencies. The grouped result does not establish performance on previously unseen suppliers, new time periods or an unselected market. The source construction of the screens needs an availability-at-award audit for prospective use.

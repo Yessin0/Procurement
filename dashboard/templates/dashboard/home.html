@@ -1,18 +1,39 @@
 {% extends "dashboard/base.html" %}
+{% load static %}
 {% block content %}
-<h1>Dashboard</h1>
-<div id="empty-hint" class="banner" hidden>No flagged cases yet. Run <code>python manage.py score_contracts</code> and <code>compute_graph</code>.</div>
-<div class="grid kpis">
-  <div class="card kpi"><div class="value" id="kpi-total">–</div><div class="label">Flagged cases</div></div>
-  <div class="card kpi"><div class="value" id="kpi-pending">–</div><div class="label">Pending</div></div>
-  <div class="card kpi"><div class="value" id="kpi-confirmed">–</div><div class="label">Confirmed</div></div>
-  <div class="card kpi"><div class="value" id="kpi-dismissed">–</div><div class="label">Dismissed</div></div>
-  <div class="card kpi"><div class="value" id="kpi-rate">–</div><div class="label">Confirmation rate</div></div>
+<div class="heading">
+<div><p class="eyebrow">Procurement screening</p><h1>Investigation overview</h1></div>
+<form class="toolbar" id="scope">
+{% for name,options,value in filters %}<label>{{ name|title }}<select name="{{ name }}"><option value="">{% if name == "country" %}All countries{% else %}All years{% endif %}</option>
+{% for v in options %}<option {% if v == value %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endfor %}
+<button class="btn">Apply</button>{% if filtered %}<a href="/">Reset</a>{% endif %}</form></div>
+<div class="grid kpis">{% for key,value in counts %}<div class="kpi"><span class="value">{{ value }}</span><span class="label">{{ key }}</span></div>{% endfor %}</div>
+<div class="grid overview">
+<section class="card"><div class="heading"><h2>Awards by tender year</h2>
+<select id="series" aria-label="Yearly chart measure"><option value="total">All contracts</option><option value="flagged">Flagged contracts</option><option value="confirmed">Confirmed</option><option value="dismissed">Dismissed</option></select></div>
+{% if trend %}<div class="chart"><canvas id="activity" aria-label="Awards by year"></canvas></div>
+<details><summary>View yearly figures</summary><table><tr><th>Year</th><th>Contracts</th><th>Flagged</th><th>Confirmed</th><th>Dismissed</th></tr>
+{% for t in trend %}<tr><td>{{ t.tender_year }}</td><td>{{ t.total }}</td><td>{{ t.flagged }}</td><td>{{ t.confirmed }}</td><td>{{ t.dismissed }}</td></tr>{% endfor %}</table></details>
+{% else %}<p class="empty">No contracts match this selection.</p>{% endif %}</section>
+<section class="card"><h2>Model risk distribution</h2>
+{% if scored %}<div class="ring"><canvas id="risk" aria-label="Distribution by model score"></canvas><div><strong data-count="{{ scored }}">{{ scored }}</strong><small>scored</small></div></div>
+<div class="risk-list">{% for label,n in bands %}{% if can_review %}<a href="/contracts/?country={{ request.GET.country|urlencode }}&year={{ request.GET.year|urlencode }}&band={{ label }}">{% else %}<div>{% endif %}<span class="{{ label|lower }}">{{ label }}</span><strong data-count="{{ n }}">{{ n }}</strong>{% if can_review %}</a>{% else %}</div>{% endif %}{% endfor %}</div>
+{% else %}<p class="empty">No stored scores for this selection.</p>{% endif %}</section>
 </div>
+{% if can_review %}<section class="card queue"><div class="heading"><h2>Priority investigations</h2><a href="/cases/?status=pending">All pending cases</a></div>
+<table><thead><tr><th>Case</th><th>Subject</th><th>Country</th><th>Tender year</th><th>Source</th><th>Score</th><th>Status</th></tr></thead><tbody>
+{% for c in queue %}<tr><td><a href="/cases/{{ c.id }}/">#{{ c.id }}</a></td>
+{% if c.contract %}<td><a href="/suppliers/{{ c.contract.supplier_id }}/">{{ c.contract.supplier }}</a></td><td>{{ c.contract.country }}</td><td>{{ c.contract.tender_year }}</td><td>Model</td>
+{% else %}<td><a href="/clusters/{{ c.cluster_id }}/">Cluster {{ c.cluster_id }}</a></td><td>—</td><td>{{ c.cluster.year_from }}–{{ c.cluster.year_to }}</td><td>Network</td>{% endif %}
+<td class="mono">{{ c.score|floatformat:3 }}</td><td><span class="badge pending">Pending</span></td></tr>
+{% empty %}<tr><td colspan="7">No pending investigations in this selection.</td></tr>{% endfor %}</tbody></table></section>{% endif %}
 <div class="grid two">
-  <div class="card"><h2>Flagged contracts by country</h2><div class="chart"><canvas id="chart-country"></canvas></div></div>
-  <div class="card"><h2>Flagged contracts by tender year</h2><div class="chart"><canvas id="chart-year"></canvas></div></div>
+<section class="card"><h2>Flagged contracts by country</h2>
+{% for code,n in countries %}<div class="rank"><a href="?country={{ code|urlencode }}&year={{ request.GET.year|urlencode }}">{{ code }}</a><progress value="{{ n }}" max="{{ countries.0.1 }}"></progress><strong>{{ n }}</strong></div>{% empty %}No flagged contracts.{% endfor %}</section>
+<section class="card"><h2>Leading sectors by flagged contracts</h2>
+{% for code,n in sectors %}<div class="rank">{% if can_review and code %}<a href="/contracts/?sector={{ code|urlencode }}&country={{ request.GET.country|urlencode }}&year={{ request.GET.year|urlencode }}&flagged=1">CPV {{ code }}</a>{% else %}<span>CPV {{ code|default:"Unknown" }}</span>{% endif %}<progress value="{{ n }}" max="{{ sectors.0.1 }}"></progress><strong>{{ n }}</strong></div>{% empty %}No flagged contracts.{% endfor %}</section>
 </div>
-<div class="card" style="margin-top:16px"><h2>Cases by tender year and review outcome</h2><div class="chart"><canvas id="chart-trend"></canvas></div></div>
+<p class="muted">Country and year filters exclude network cases. Model scores and community rankings guide review and do not establish collusion. Display bands start at 0.50, 0.75 and 0.90 and do not change the model cutoff.</p>
+{{ trend|json_script:"trend-data" }}{{ bands|json_script:"bands" }}
 {% endblock %}
-{% block scripts %}{% load static %}<script src="{% static 'dashboard/dashboard.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'dashboard/dashboard.js' %}"></script>{% endblock %}

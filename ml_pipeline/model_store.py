@@ -22,7 +22,7 @@ def save(model, threshold: float, version: str, feature_columns: list, metrics: 
     path = artifact_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"model": model, "threshold": threshold, "model_version": version,
-                 "feature_columns": feature_columns}, path)
+                 "dataset_id": metrics.get("dataset_id"), "folds": metrics["n_folds"], "feature_columns": feature_columns}, path)
     metrics_path().write_text(json.dumps(metrics, indent=2))
 
 
@@ -39,4 +39,8 @@ def load_metrics() -> dict:
     path = metrics_path()
     if not path.exists():
         raise FileNotFoundError(f"No metrics at {path}. Run: python manage.py train_model")
-    return json.loads(path.read_text())
+    from ingestion.models import ImportRun
+    metrics = json.loads(path.read_text())
+    if metrics.get("dataset_id") != ImportRun.objects.values_list("pk", flat=True).last():
+        raise FileNotFoundError("Dataset changed. Train the model again.")
+    return metrics

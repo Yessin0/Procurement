@@ -1,25 +1,31 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
-<h1>Data</h1>
-<p class="muted">Import the labelled dataset here. Training, scoring and the network analysis are heavy computations and run offline: follow the steps on the right.</p>
+<h1>Data management</h1>
+<p class="intro">Check a labelled CSV before importing. Analysis runs in a separate local process.</p>
 <div class="grid kpis" id="status-cards"></div>
-<div class="grid two">
+<div class="grid two processing">
   <div class="card">
-    <h2>Import the dataset</h2>
+    <p class="eyebrow">01 / Import</p><h2>Validate the dataset</h2>
     <form id="upload-form">
-      <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
+      <label class="drop">Drop a CSV here or browse <input type="file" name="file" accept=".csv,text/csv" required></label>
       <label class="check" id="replace-row" hidden><span><input type="checkbox" name="replace"> Replace the existing data (deletes contracts, predictions, cases and clusters)</span></label>
-      <label class="check" id="force-row" hidden><span><input type="checkbox" name="force"> I understand that the decisions analysts took on cases will be deleted</span></label>
-      <button class="btn" type="submit" id="upload-btn">Upload and import</button>
+      <label class="check" id="force-row" hidden><span><input type="checkbox" name="force"> I understand that all assignments, notes and decisions will be deleted</span></label>
+      <button class="btn secondary" type="button" id="preview">Preview CSV</button>
+      <button class="btn" type="submit" id="upload-btn" disabled>Confirm import</button>
+      <div id="sample" aria-live="polite"></div>
     </form>
     <p class="muted" id="checksum-line"></p>
     <div id="import-result"></div>
   </div>
   <div class="card">
-    <h2>Pipeline status</h2>
+    <p class="eyebrow">02 / Analysis</p><h2>Pipeline status</h2>
+    <div id="stages"></div>
     <p class="muted" id="model-line">Loading…</p>
+    <progress aria-label="Analysis progress" id="progress" max="100" value="0"></progress><p id="job" role="status"></p>
+    <button class="btn" id="process" disabled>Run full analysis</button>
     <ol id="next-steps"></ol>
   </div>
 </div>
+<section class="card"><p class="eyebrow">03 / Records</p><h2>Import history</h2><table id="history"></table></section>
 {% endblock %}
 {% block scripts %}{% load static %}<script src="{% static 'dashboard/data.js' %}"></script>{% endblock %}

@@ -1,10 +1,21 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views
+from . import views, intelligence
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("suppliers/", views.directory, {"kind": "supplier"}, name="suppliers"),
+    path("buyers/", views.directory, {"kind": "buyer"}, name="buyers"),
+    path("buyers/<int:buyer_pk>/", views.contracts, name="buyer"),
+    path("alerts/", intelligence.alerts, name="alerts"),
+    path("watch/<str:kind>/<int:pk>/", intelligence.watch, name="watch"),
+    path("knowledge/", intelligence.explore, name="knowledge"),
+    path("knowledge/<int:pk>/", intelligence.explore, name="evidence"),
+    path("knowledge/<int:pk>/review/", intelligence.review, name="start_review"),
+    path("cases/<int:pk>/report/", intelligence.report, name="case_report"),
+    path("contracts/", views.contracts, name="contracts"),
+    path("suppliers/<int:pk>/", views.contracts, name="supplier"),
     path("cases/", views.cases, name="cases"),
     path("cases/<int:pk>/", views.case_detail, name="case_detail"),
     path("model/", views.model_page, name="model"),

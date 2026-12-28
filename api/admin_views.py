@@ -1,4 +1,11 @@
 """Administrator-only endpoints: pipeline status and dataset import."""
+import subprocess
+import sys
+
+from django.conf import settings
+from django.db import IntegrityError, connection, transaction
+from ingestion.models import ImportRun, Pipeline
+from ingestion.importer import validated_rows
 import hashlib
 import os
 
@@ -41,6 +48,7 @@ class ChecksumMismatch(APIException):
 
 class ImportRequestSerializer(serializers.Serializer):
     file = serializers.FileField()
+    preview = serializers.BooleanField(required=False, default=False)
     replace = serializers.BooleanField(required=False, default=False)
     force = serializers.BooleanField(required=False, default=False)
 
@@ -75,7 +83,7 @@ class AdminStatus(APIView):
             steps = [{"title": "Upload the dataset (form on this page)", "command": None}]
         elif model is None or model.get("n_rows") != contracts:
             steps = [train, score, graph_cmd]          # no model yet, or it was trained on other data
-        elif predictions == 0:
+        elif predictions != contracts or version != str(model.get("model_version")) + "-oof":
             steps = [score, graph_cmd]
         elif clusters == 0 or graph is None:
             steps = [graph_cmd]
@@ -83,6 +91,9 @@ class AdminStatus(APIView):
             steps = [{"title": "Everything is up to date", "command": None}]
 
         return Response({
+            "protected": FlaggedCase.protected_cases().count(),
+            "history": list(ImportRun.objects.order_by("-pk").values()[:12]),
+            "job": Pipeline.objects.values().last(),
             "contracts": contracts, "suppliers": Supplier.objects.count(), "buyers": Buyer.objects.count(),
             "predictions": predictions, "prediction_version": version, "clusters": clusters,
             "cases": {s: counts.get(s, 0) for s in ("pending", "confirmed", "dismissed")},
@@ -117,10 +128,45 @@ class AdminImport(APIView):
             raise ChecksumMismatch()
 
         try:
-            result = import_dataframe(read_dataset(upload), clear=form.validated_data["replace"],
+            frame = read_dataset(upload)
+            if form.validated_data["preview"]:
+                clean = validated_rows(frame)
+                return Response({"valid": len(clean), "skipped": len(frame) - len(clean),
+                                 "without_buyer": int(clean.buyer_id.isna().sum()),
+                                 "sample": clean[["tender_id", "country", "tender_year", "bidder_id"]].head().to_dict("records"),
+                                 "missing": frame.isna().sum().loc[lambda x: x > 0].to_dict()})
+            result = import_dataframe(frame, digest=digest, actor=request.user.get_username(), clear=form.validated_data["replace"],
                                       force=form.validated_data["force"])
         except DatasetError as exc:
             if exc.code in ("contracts_exist", "reviewed_cases_exist"):
                 raise Conflict(str(exc), exc.code)
             raise ValidationError({"file": [str(exc)]})
         return Response({**result, "checksum": digest, "checksum_verified": bool(expected)})
+
+
+class RunPipeline(APIView):
+    permission_classes = [IsAdmin]
+
+    @extend_schema(request=None, responses={202: OpenApiTypes.OBJECT})
+    def post(self, request):
+        try:
+            with transaction.atomic():
+                if connection.vendor == "postgresql":
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_advisory_xact_lock(741872)")
+                if Contract.objects.values("cartel_id").order_by().distinct().count() < 5:
+                    raise ValidationError({"file": ["Import at least five cartel groups first."]})
+                if FlaggedCase.protected_cases().filter(source="cluster").exists():
+                    raise Conflict("Reviewed cluster cases prevent rebuilding.", "reviewed_cases_exist")
+                job = Pipeline.objects.create(stage="Queued")
+        except IntegrityError:
+            raise Conflict("Analysis already running.", "busy")
+        try:
+            subprocess.Popen([sys.executable, "manage.py", "process_dataset", str(job.pk)],
+                             cwd=settings.BASE_DIR, stdin=subprocess.DEVNULL,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError:
+            job.active, job.stage = False, "Unable to start"
+            job.save()
+            raise
+        return Response({"job": job.pk}, status=202)

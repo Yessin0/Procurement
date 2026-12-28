@@ -3,29 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Procurement Fraud Detection{% endblock %}</title>
+  <title>{{ section|default:"Access" }} | Procurement Intelligence</title>
   <link rel="stylesheet" href="{% static 'dashboard/style.css' %}">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{% static 'dashboard/vendor/chart.js' %}"></script>
   {% block head_extra %}{% endblock %}
 </head>
-<body>
-<header class="topbar">
-  <a class="brand" href="{% url 'home' %}">Procurement Fraud Detection</a>
-  <nav>
-    <a href="{% url 'home' %}" class="{% if page == 'home' %}active{% endif %}">Dashboard</a>
-    {% if can_review %}<a href="{% url 'cases' %}" class="{% if page == 'cases' %}active{% endif %}">Cases</a>{% endif %}
-    <a href="{% url 'model' %}" class="{% if page == 'model' %}active{% endif %}">Model</a>
-    <a href="{% url 'graph' %}" class="{% if page == 'graph' %}active{% endif %}">Network</a>
-    {% if role == 'admin' %}<a href="{% url 'data' %}" class="{% if page == 'data' %}active{% endif %}">Data</a>{% endif %}
+<body class="view-{{ page }}">
+<a class="skip" href="#page">Skip to content</a>
+<header id="rail">
+  <a class="brand" href="/">Procurement<small>Intelligence</small></a>
+  <nav aria-label="Primary">
+    <small>Workspace</small>
+    <a href="/" data-page="home">Overview</a>
+    {% if can_review %}
+    <a href="/alerts/" data-page="alerts">Risk alerts</a>
+    <a href="/cases/" data-page="cases">Investigations</a>
+    <a href="/alerts/?watched=1" data-page="watchlist">Watchlist</a>
+    <small>Exploration</small>
+    <a href="/contracts/" data-page="contracts">Contracts</a>
+    <a href="/suppliers/" data-page="suppliers">Suppliers</a>
+    <a href="/buyers/" data-page="buyers">Public buyers</a>
+    <a href="/knowledge/" data-page="knowledge">Knowledge graph</a>
+    {% endif %}
+    <small>Analytics</small>
+    <a href="/graph/" data-page="graph">Network analysis</a>
+    <a href="/model/" data-page="model">Model performance</a>
+    {% if role == 'admin' %}<small>Administration</small>
+    <a href="/data/" data-page="data">Data management</a>{% endif %}
   </nav>
-  <div class="user">{{ request.user.get_username }} ({{ role|default:"no role" }})
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="link">Log out</button></form>
+  <div class="user"><div>{{ request.user.get_username }}<span>{{ role|default:"No role"|title }}</span></div>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
   </div>
 </header>
-<main id="page" {% block main_attrs %}{% endblock %}>
-  <div id="error-banner" class="banner error" hidden></div>
+<div class="shell">
+<div class="mast">
+  <button id="toggle" aria-controls="rail" aria-expanded="true">Menu</button>
+  <div class="crumb"><a href="/">Workspace</a> / <strong>{{ section|default:"Access" }}</strong></div>
+  {% if can_review %}<form action="/contracts/" role="search"><input type="search" name="q" aria-label="Search all contracts" placeholder="Search tenders, suppliers or buyers"><button>Search</button></form>{% endif %}
+</div>
+<main id="page" tabindex="-1" {% block main_attrs %}{% endblock %}>
+  <div id="error-banner" class="banner error" role="alert" hidden></div>
   {% block content %}{% endblock %}
 </main>
+</div>
 <script src="{% static 'dashboard/common.js' %}"></script>
 {% block scripts %}{% endblock %}
 </body>

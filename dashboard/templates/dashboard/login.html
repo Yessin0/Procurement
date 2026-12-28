@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in</title>
+  <title>Sign in | Procurement Intelligence</title>
   <link rel="stylesheet" href="{% static 'dashboard/style.css' %}">
 </head>
-<body>
-<form method="post" class="card login">
+<body class="signin">
+<section><div class="brand">Procurement<small>Intelligence</small></div>
+<div><p class="eyebrow">Public procurement</p><h1>Contract screening<br>and investigation</h1></div>
+<p>Restricted workspace for authorized users</p></section>
+<form method="post" class="login">
   {% csrf_token %}
-  <h1>Sign in</h1>
-  {% if form.errors %}<div class="banner error">Wrong username or password.</div>{% endif %}
-  <label>Username <input name="username" autofocus required></label>
-  <label>Password <input name="password" type="password" required></label>
+  <h2>Sign in</h2><p>Use your workspace credentials to continue.</p>
+  {% if form.errors %}<div role="alert" class="banner error">Wrong username or password.</div>{% endif %}
+  <label>Username<input name="username" autocomplete="username" value="{{ form.username.value|default:'' }}" autofocus required></label>
+  <label>Password<input id="password" autocomplete="current-password" name="password" type="password" required></label>
+  <label class="check"><input type="checkbox" onchange="document.getElementById('password').type=this.checked?'text':'password'">Show password</label>
   <input type="hidden" name="next" value="{{ next }}">
   <button class="btn" type="submit">Sign in</button>
 </form>
-</body>
-</html>
+</body></html>

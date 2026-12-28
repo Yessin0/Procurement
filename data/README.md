@@ -4,7 +4,7 @@
 - **Source:** Mendeley Data (Version 2)
 - **DOI:** 10.17632/f3y4nrn3s6.2
 - **Download Link:** https://data.mendeley.com/datasets/f3y4nrn3s6
-- **License:** Creative Commons Attribution 4.0 International (CC BY-NC 3.0)
+- **License:** See the license on the pinned Mendeley version 2 record.
 - **Internal Shared Drive Link:** https://drive.google.com/drive/folders/1NtIxAfpEB5GG08k3hIJ3ekZCMvEBzE4M
 
 ## Verification & Checksum
@@ -19,5 +19,7 @@ If you get `permission denied for schema public` during `python manage.py migrat
 
 ```sql
 GRANT ALL PRIVILEGES ON DATABASE fraud_detection TO app;
+\connect fraud_detection
 GRANT ALL ON SCHEMA public TO app;
 ALTER SCHEMA public OWNER TO app;
+```

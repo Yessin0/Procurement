@@ -65,7 +65,29 @@ def read_dataset(source) -> pd.DataFrame:
     return df
 
 
-def import_dataframe(df, clear=False, force=False, batch_size=1000) -> dict:
+def validated_rows(df):
+    keys = ["tender_id", "bidder_id", "country", "tender_year", "is_cartel", "cartel_id"]
+    data = df.copy()
+    for col in ["cartel_id", "bidder_id", "country", "tender_id"]:
+        data[col] = data[col].astype("string").str.strip().replace("", pd.NA)
+    data = data.dropna(subset=keys).copy()
+    if data.empty:
+        raise DatasetError("No usable rows. Existing data was preserved.")
+    for col in ["is_cartel", "tender_year", *SCREEN_COLUMNS]:
+        values = pd.to_numeric(data[col], errors="coerce")
+        bad = (values.isna() & data[col].notna()) | values.isin([float("inf"), -float("inf")])
+        if col == "is_cartel":
+            bad |= ~values.isin([0, 1])
+        if col == "tender_year":
+            bad |= ~values.between(1000, 9999) | (values % 1 != 0)
+        if bad.any():
+            raise DatasetError(f"Invalid {col} at CSV row {data.index[bad][0] + 2}.")
+        data[col] = values
+    return data
+
+
+@transaction.atomic
+def import_dataframe(df, clear=False, force=False, batch_size=1000, digest="", actor="CLI") -> dict:
     """Store the contracts (plus suppliers and buyers). All or nothing: a failure leaves the database untouched.
 
     clear=True first deletes the existing contracts, suppliers, buyers and everything derived from them
@@ -74,13 +96,20 @@ def import_dataframe(df, clear=False, force=False, batch_size=1000) -> dict:
     from cases.models import FlaggedCase            # local imports: results of the other modules
     from graph_analysis.models import Cluster
 
+    from django.db import connection
+    from .models import ImportRun, Pipeline
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(741872)")
+    if Pipeline.objects.filter(active=True).exists():
+        raise DatasetError("Processing is still running.")
     if Contract.objects.exists() and not clear:
         raise ContractsExist("The database already has contracts. Importing again would duplicate them: replace the data instead.")
-    if clear and not force and FlaggedCase.objects.exclude(status=FlaggedCase.Status.PENDING).exists():
+    if clear and not force and FlaggedCase.protected_cases().exists():
         raise ReviewedCasesExist("Analysts already reviewed cases. Replacing the data would delete their decisions.")
 
     n_read = len(df)
-    df = df.dropna(subset=["tender_id", "bidder_id", "country", "tender_year", "is_cartel", "cartel_id"])
+    df = validated_rows(df)
     n_skipped = n_read - len(df)
 
     with transaction.atomic():
@@ -119,6 +148,7 @@ def import_dataframe(df, clear=False, force=False, batch_size=1000) -> dict:
             raise DatasetError("Some rows contain invalid values (for example a non-numeric year or label).") from exc
         Contract.objects.bulk_create(contracts, batch_size=batch_size)
 
+    ImportRun.objects.create(rows=len(df), skipped=n_skipped, digest=digest, actor=actor)
     n_no_buyer = sum(1 for c in contracts if c.buyer_id is None)
     n_pos = sum(1 for c in contracts if c.is_cartel)
     return {

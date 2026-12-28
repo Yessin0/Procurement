@@ -1,0 +1,12 @@
+<form class="card toolbar" method="get" action="{% if page == 'alerts' %}/alerts/{% else %}/knowledge/{% endif %}">
+<label>Tender, buyer or supplier<input type="search" name="q" value="{{ request.GET.q }}"></label>
+<label>Year<select name="year"><option value="">All</option>{% for y in years %}<option {% if request.GET.year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>Country<input size="12" name="country" value="{{ request.GET.country }}"></label>
+<label>CPV sector<input size="6" name="sector" value="{{ request.GET.sector }}"></label>
+{% if request.GET.supplier %}<input type="hidden" name="supplier" value="{{ request.GET.supplier }}">{% endif %}
+{% if request.GET.buyer %}<input type="hidden" name="buyer" value="{{ request.GET.buyer }}">{% endif %}
+{% if page == 'alerts' %}
+<label>Indicator<select name="rule"><option value="">All</option>{% for key,title in rules.items %}<option value="{{ key }}" {% if request.GET.rule == key %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+<label class="check"><input type="checkbox" name="watched" value="1" {% if request.GET.watched %}checked{% endif %}>Watchlist only</label>
+{% endif %}
+<button class="btn">Search</button><a href="{% if page == 'alerts' %}/alerts/{% else %}/knowledge/{% endif %}">Clear</a></form>

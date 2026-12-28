@@ -35,6 +35,10 @@ class Command(BaseCommand):
 
         self.stdout.write("Fitting the final model on all contracts...")
         model = fit_final(frame)
+        from ingestion.models import Evaluation, ImportRun
+        dataset = ImportRun.objects.last()
+        metrics["dataset_id"] = dataset.pk if dataset else None
+        Evaluation.objects.create(version=version, dataset=dataset, metrics=metrics)
         model_store.save(model, threshold, version, FEATURE_COLUMNS, metrics)
 
         self.stdout.write(self.style.SUCCESS(f"Saved {version} to {model_store.artifact_path()}"))

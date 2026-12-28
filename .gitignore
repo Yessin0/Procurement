@@ -22,3 +22,4 @@ ml_pipeline/artifacts/*
 
 graph_analysis/artifacts/*
 !graph_analysis/artifacts/.gitkeep
+.local/

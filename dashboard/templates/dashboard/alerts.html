@@ -1,0 +1,17 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h1>{{ section }}</h1>
+<p class="intro">Open an award to examine its evidence. The list refreshes from the current dataset each time you visit.</p>
+<details class="card" {% if watches %}open{% endif %}><summary>My watchlist ({{ watches|length }})</summary>
+{% for watch in watches %}<a class="badge" href="?watched=1&q={{ watch.reference|urlencode }}">{{ watch.kind|title }} {{ watch.reference }}</a> {% empty %}Open a supplier or buyer profile to start watching it.{% endfor %}</details>
+{% include "dashboard/lookup.html" %}
+<section class="card"><h2>{{ results.paginator.count }} contracts with indicators</h2>
+<details><summary>How the list is ranked</summary>
+<p>Most indicators first, then model score. Indicators can overlap. Counts use the full sample, even when the display is filtered.</p>
+<p>One bid on the lot · three or more awards to the same pair · at least five shared awards representing 50% of buyer awards or 80% of supplier wins · score meeting the stored model cutoff. Missing buyers are excluded from pair counts.</p></details>
+<table><thead><tr><th>Tender</th><th>Year</th><th>Supplier</th><th>Buyer</th><th>Indicators</th><th>Score</th></tr></thead>
+<tbody>{% for r,p,flags in results %}<tr><td><a href="/knowledge/{{ r.pk }}/">{{ r.tender_id }}</a></td><td>{{ r.tender_year }}</td>
+<td><a href="/suppliers/{{ r.supplier_id }}/">{{ r.supplier }}</a></td><td>{% if r.buyer_id %}<a href="/buyers/{{ r.buyer_id }}/">{{ r.buyer }}</a>{% else %}Unknown{% endif %}</td>
+<td>{{ flags|join:" · " }}</td><td>{{ p.risk_score|floatformat:3|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6">No matching alerts.</td></tr>{% endfor %}</tbody></table>
+{% include "dashboard/pages.html" %}</section>
+{% endblock %}

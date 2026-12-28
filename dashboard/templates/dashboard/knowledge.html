@@ -1,0 +1,50 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block head_extra %}<script src="{% static 'dashboard/vendor/vis.js' %}"></script>{% endblock %}
+{% block content %}
+<div class="heading"><h1>Knowledge graph</h1>{% if row %}<button id="full" class="btn secondary">Full screen</button>{% endif %}</div>
+<div class="graph-shell" id="graph-shell">
+<aside>{% include "dashboard/lookup.html" %}
+{% if row %}<div class="card"><h2>Visible entities</h2><div id="types"></div></div>{% endif %}</aside><div class="graph-body">
+{% if row %}
+<div class="toolbar"><h2>Contract #{{ row.pk }} · {{ row.tender_year }} · {{ row.country }}</h2>
+{% if case %}<a href="/cases/{{ case.pk }}/">Open case #{{ case.pk }}</a>
+{% elif pred and "-oof" in pred.model_version %}<form action="/knowledge/{{ row.pk }}/review/" method="post">{% csrf_token %}<button class="btn">Open investigation</button></form>{% endif %}</div>
+<section class="card graph-stage">
+<p>Tender <span class="tender" title="{{ row.tender_id }}">{{ row.tender_id }}</span> awarded to <a href="/suppliers/{{ row.supplier_id }}/">{{ row.supplier }}</a>
+{% if row.buyer_id %} by <a href="/buyers/{{ row.buyer_id }}/">{{ row.buyer }}</a>{% else %} · buyer unavailable{% endif %}</p>
+<form class="toolbar" action="/knowledge/{{ row.pk }}/">
+<label>Connect to supplier<input name="target" value="{{ request.GET.target }}" placeholder="Exact supplier ID"></label>
+<label>Award period<select name="period"><option value="">All years</option><option value="year" {% if request.GET.period == 'year' %}selected{% endif %}>{{ row.tender_year }} only</option></select></label>
+{% for name, value in request.GET.items %}{% if name != "target" and name != "period" and name != "page" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+<button class="btn secondary">Trace path</button><button type="button" id="fit" class="btn secondary">Fit graph</button>
+<button type="button" class="btn secondary" id="save">Save image</button></form>
+<div id="network" aria-label="Award relationships"></div>
+<p class="muted graph-hint">{% if message %}{{ message }}{% else %}Showing up to four recent awards for this supplier and four for other suppliers with this buyer. Select a node to inspect it. Double-click to open its record.{% endif %}</p>
+{{ graph|json_script:"knowledge-data" }}
+</section></div>
+<div class="inspector"><section class="card"><div class="heading"><h2>Entity details</h2></div>
+<label>Inspect a node<select id="inspect"></select></label><div id="selected" aria-live="polite"></div>
+<button class="btn secondary" id="branch">Isolate connections</button>
+<p class="muted">A shared buyer alone does not establish collusion.</p></section>
+<section class="card"><h2>Investigation assistant</h2>
+<details open><summary>Which indicators apply?</summary>
+{% for text in flags.values %}<p>{{ text }}</p>{% empty %}No configured indicators were triggered.{% endfor %}
+<a href="/alerts/?supplier={{ row.supplier_id }}">Review this supplier’s alerts</a></details>
+<details><summary>What influenced the model?</summary>
+{% if pred %}<p>Score {{ pred.risk_score|floatformat:3 }} · {{ pred.model_version }}</p>
+{% for f in pred.top_features|slice:":5" %}<p>{{ f.feature }} ({{ f.value|floatformat:3|default:"missing" }}) {% if f.impact > 0 %}raised{% elif f.impact < 0 %}lowered{% else %}did not change{% endif %} the score. SHAP {{ f.impact|floatformat:3 }}</p>{% endfor %}
+{% else %}No stored prediction.{% endif %}</details>
+<details><summary>What should I check next?</summary>
+{% if "single" in flags %}<p>Check the original notice for restrictive conditions and the submission period.</p>{% endif %}
+{% if row.buyer_id %}<p>Compare other winners for <a href="/buyers/{{ row.buyer_id }}/">{{ row.buyer }}</a> in this sector and year. Check repeat awards against the buyer's full procurement history.</p>{% else %}<p>Locate the missing authority in the original tender before drawing buyer-level conclusions.</p>{% endif %}
+{% for c in clusters %}<p><a href="/clusters/{{ c.pk }}/">Community #{{ c.pk }}</a> · {{ c.size }} suppliers · ranking score {{ c.suspicion_score|floatformat:3 }}</p>{% endfor %}</details>
+<p class="muted">Answers use recorded awards, screening rules and stored model explanations. Counts reflect the full sample of known cartel firms.</p></section></div></div>
+<section class="card"><h2>Supporting awards</h2><table><tr><th>Contract</th><th>Supplier</th><th>Buyer</th></tr>
+{% for r in related %}<tr><td><a href="/knowledge/{{ r.pk }}/">#{{ r.pk }} · {{ r.tender_year }}</a></td><td><a href="/suppliers/{{ r.supplier_id }}/">{{ r.supplier }}</a></td><td>{{ r.buyer|default:"Unknown" }}</td></tr>{% empty %}<tr><td colspan="3">No related awards in this selection.</td></tr>{% endfor %}</table></section>
+{% else %}</div></div>{% endif %}
+{% if results %}<section class="card"><h2>{{ results.paginator.count }} matching contracts · highest score first</h2>
+<table><tr><th>Tender</th><th>Year</th><th>Supplier</th><th>Buyer</th></tr>{% for r in results %}<tr><td><a href="/knowledge/{{ r.pk }}/?{{ query }}">{{ r.tender_id }}</a></td><td>{{ r.tender_year }}</td><td>{{ r.supplier }}</td><td>{{ r.buyer|default:"Unknown" }}</td></tr>{% endfor %}</table>
+{% include "dashboard/pages.html" %}</section>{% elif not row %}<p>No matching awards. Try a broader search.</p>{% endif %}
+{% endblock %}
+{% block scripts %}{% if row %}<script src="{% static 'dashboard/knowledge.js' %}"></script>{% endif %}{% endblock %}

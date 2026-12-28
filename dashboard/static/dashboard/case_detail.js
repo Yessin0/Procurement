@@ -26,12 +26,15 @@
 
     $("#shap-card").hidden = false;
     const features = p.top_features;
+    const note = document.createElement("p");
+    note.textContent = features.slice(0,3).map(f => f.feature.replaceAll("_", " ") + " (" + fmt(f.value) + ") " + (f.impact > 0 ? "raised" : "lowered") + " the score.").join(" ");
+    $("#shap-card").prepend(note);
     drawChart("chart-shap", {
       type: "bar",
       data: {
         labels: features.map(f => f.feature),
         datasets: [{ data: features.map(f => f.impact),
-                     backgroundColor: features.map(f => f.impact >= 0 ? "#b3261e" : "#1f4e8c") }],
+                     backgroundColor: features.map(f => f.impact >= 0 ? "#a12b3a" : "#147d74") }],
       },
       options: {
         indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false },
@@ -61,8 +64,10 @@
 
   async function decide(status) {
     try {
+      if (!confirm("Mark case #" + caseId + " as " + status + "?")) return;
       const updated = await api.patch(`/api/cases/${caseId}/`, { status, comment: $("#comment").value });
       showReview(updated);
+      location.reload();
     } catch (error) {
       showError(`Could not save the review: ${error.message}`);
     }

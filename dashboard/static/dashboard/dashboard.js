@@ -1,38 +1,24 @@
 "use strict";
-(async function () {
-  try {
-    const [summary, trends] = await Promise.all([
-      api.get("/api/metrics/summary/"),
-      api.get("/api/metrics/trends/", { basis: "tender" }),
-    ]);
-    $("#kpi-total").textContent = summary.flagged_total;
-    $("#kpi-pending").textContent = summary.pending;
-    $("#kpi-confirmed").textContent = summary.confirmed;
-    $("#kpi-dismissed").textContent = summary.dismissed;
-    $("#kpi-rate").textContent = pct(summary.confirmation_rate);
-    $("#empty-hint").hidden = summary.flagged_total > 0;
-
-    const bar = (id, labels, values, label) => drawChart(id, {
-      type: "bar",
-      data: { labels, datasets: [{ label, data: values, backgroundColor: "#1f4e8c" }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { display: false } } },
-    });
-    bar("chart-country", summary.by_country.map(r => r.country), summary.by_country.map(r => r.flagged), "Flagged contracts");
-    bar("chart-year", summary.by_year.map(r => r.tender_year), summary.by_year.map(r => r.flagged), "Flagged contracts");
-
-    drawChart("chart-trend", {
-      type: "line",
-      data: {
-        labels: trends.points.map(p => p.period),
-        datasets: [
-          { label: "Flagged", data: trends.points.map(p => p.flagged), borderColor: "#1f4e8c" },
-          { label: "Confirmed", data: trends.points.map(p => p.confirmed), borderColor: "#1b7f4b" },
-          { label: "Dismissed", data: trends.points.map(p => p.dismissed), borderColor: "#b3261e" },
-        ],
-      },
-      options: { maintainAspectRatio: false },
-    });
-  } catch (error) {
-    showError(`Could not load the dashboard: ${error.message}`);
-  }
-})();
+const years = JSON.parse($("#trend-data").textContent);
+const bands = JSON.parse($("#bands").textContent);
+const series = $("#series");
+function showYears() {
+  drawChart("activity", {
+    type:"bar",
+    data:{labels:years.map(t=>t.tender_year), datasets:[{
+      data:years.map(t=>t[series.value]),label:series.selectedOptions[0].text,
+      backgroundColor:"#176b87",hoverBackgroundColor:"#147d74",maxBarThickness:36,borderRadius:2
+    }]},
+    options:{maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false}, ticks:{maxRotation:0}},y:{beginAtZero:true,ticks:{precision:0,maxTicksLimit:6}}},
+      onClick:(_,items)=>{if(items.length){$("#scope select[name=year]").value=years[items[0].index].tender_year;$("#scope").requestSubmit();}}
+    }
+  });
+}
+series.onchange=showYears;
+showYears();
+drawChart("risk",{type:"doughnut",data:{labels:bands.map(b=>b[0]),datasets:[{
+  data:bands.map(b=>b[1]),backgroundColor:["#A12B3A","#C25B26","#CF953D","#237A57"],borderWidth:2}]},
+  options:{maintainAspectRatio:false,cutout:"74%",plugins:{legend:{display:false}},
+    onClick:(_,items)=>{if(items.length) document.querySelectorAll(".risk-list a")[items[0].index]?.click();}}});
+document.querySelectorAll("[data-count]").forEach(el=>el.textContent=Number(el.dataset.count).toLocaleString("en"));

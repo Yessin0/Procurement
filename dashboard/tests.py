@@ -85,3 +85,52 @@ class DashboardTests(TestCase):
         done = browser.patch(url, body, content_type="application/json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(done.status_code, 200)
         self.assertEqual(done.json()["reviewed_by"], "alice")
+    def test_contract_explorer_and_exports(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        self.client.force_login(self.analyst)
+        self.assertContains(self.client.get("/contracts/?year=2010&q=S1"), "t1")
+        self.assertContains(self.client.get(f"/suppliers/{self.case.contract.supplier_id}/"), "Supplier S1")
+        self.assertEqual(self.client.get("/contracts/?risk=nan").status_code, 400)
+        self.assertTrue(self.client.get("/contracts/?export=pdf").content.startswith(b"%PDF"))
+        book = load_workbook(BytesIO(self.client.get("/contracts/?export=xlsx").content))
+        self.assertEqual(book.active["A2"].value, "t1")
+
+    def test_viewer_cannot_export(self):
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/contracts/?export=xlsx").status_code, 403)
+
+    def test_assignment_and_review_history(self):
+        self.client.force_login(self.analyst)
+        path = f"/cases/{self.case.pk}/"
+        self.assertEqual(self.client.post(path, {"owner": self.viewer.pk}).status_code, 400)
+        self.client.post(path, {"owner": self.analyst.pk, "note": "Check buyers"})
+        self.client.patch("/api" + path, {"status":"dismissed"}, content_type="application/json")
+        self.case.refresh_from_db()
+        self.assertEqual(self.case.assignee, self.analyst)
+        self.assertEqual(self.case.events.count(), 2)
+
+    def test_scoped_overview_excludes_clusters(self):
+        self.client.force_login(self.analyst)
+        FlaggedCase.objects.create(source="cluster", cluster=self.cluster, score=0.7)
+        self.assertEqual(len(self.client.get("/").context["queue"]), 2)
+        scoped = self.client.get("/?country=country_1&year=2010")
+        self.assertEqual(len(scoped.context["queue"]), 1)
+        self.assertEqual(scoped.context["trend"][0]["flagged"], 1)
+
+    def test_directory_permissions_and_counts(self):
+        for path in ("/buyers/", "/suppliers/"):
+            self.client.force_login(self.viewer)
+            self.assertEqual(self.client.get(path).status_code, 403)
+            self.client.force_login(self.analyst)
+            self.assertEqual(self.client.get(path).status_code, 200)
+        self.assertContains(self.client.get("/suppliers/?q=S1"), "S1")
+
+    def test_score_band_matches_overview(self):
+        from ml_pipeline.models import Prediction
+        self.client.force_login(self.analyst)
+        Prediction.objects.create(contract=self.case.contract, risk_score=.75, predicted_label=False,
+                                  threshold=.8, model_version="sample-oof", top_features=[])
+        self.assertEqual(dict(self.client.get("/").context["bands"])["High"], 1)
+        self.assertEqual(self.client.get("/contracts/?band=High").context["results"].paginator.count, 1)
+        self.assertEqual(self.client.get("/contracts/?band=Medium").context["results"].paginator.count, 0)

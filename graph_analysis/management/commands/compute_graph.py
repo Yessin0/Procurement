@@ -44,7 +44,7 @@ class Command(BaseCommand):
         rows = list(Contract.objects.values("id", "supplier_id", "buyer_id", "tender_year", "cartel_id", "is_cartel"))
         if not rows:
             raise CommandError("No contracts in the database. Run import_data first.")
-        reviewed = FlaggedCase.objects.filter(source=FlaggedCase.Source.CLUSTER).exclude(status=FlaggedCase.Status.PENDING)
+        reviewed = FlaggedCase.protected_cases().filter(source=FlaggedCase.Source.CLUSTER)
         if reviewed.exists() and not options["force"]:
             raise CommandError("Analysts already reviewed cluster cases; recomputing would delete them. Use --force to override.")
 

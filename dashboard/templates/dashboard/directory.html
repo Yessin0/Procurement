@@ -1,0 +1,11 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h1>{{ section }}</h1>
+<p class="intro">Select a record to inspect its award history, relationships and screening results.</p>
+<form class="toolbar card"><label>Identifier<input name="q" type="search" value="{{ request.GET.q }}"></label>
+<label>Order by<select name="sort"><option value="volume">Most contracts</option><option value="name" {% if request.GET.sort == "name" %}selected{% endif %}>Identifier</option></select></label>
+<button class="btn">Apply</button><a href="{{ request.path }}">Reset</a></form>
+<section class="card"><h2>{{ results.paginator.count }} records</h2><table>
+<tr><th>Identifier</th><th>Contracts</th><th>{% if page == 'suppliers' %}Known buyers{% else %}Suppliers{% endif %}</th><th>First award</th><th>Latest award</th><th>Explore</th></tr>
+{% for e in results %}<tr><td><a href="{{ request.path }}{{ e.pk }}/">{{ e }}</a></td><td>{{ e.total }}</td><td>{{ e.partners }}</td><td>{{ e.first|default:"—" }}</td><td>{{ e.last|default:"—" }}</td><td><a href="/knowledge/?{{ kind }}={{ e.pk }}">Knowledge graph</a></td></tr>{% empty %}<tr><td colspan="6">No matching records.</td></tr>{% endfor %}
+</table>{% include "dashboard/pages.html" %}</section>{% endblock %}
